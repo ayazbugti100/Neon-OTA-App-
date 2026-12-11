@@ -1,0 +1,6 @@
+{
+  "name": "Neon OTA",
+  "description": "Real-time Over-the-Air (OTA) Android configuration, feature flag, theme, and dynamic content dashboard powered by Firebase Firestore with signature verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

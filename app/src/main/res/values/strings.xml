@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Neon OTA</string>
+    <string name="auth_headline">रियल-टाइम OTA अपडेट्स, बिना APK डाउनलोड किए</string>
+    <string name="auth_subtitle">Firebase बैकएंड से अपने ऐप का टाइटल, नोटिस बैनर, नियॉन थीम और नए फ़ीचर लाइव कंट्रोल करें।</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_checking_session">सेशन जाँचा जा रहा है…</string>
+    <string name="auth_signing_in">साइन इन हो रहा है…</string>
+    <string name="cd_ota_emblem">Neon OTA emblem</string>
+    <string name="cd_edit_ota">Edit OTA configuration</string>
+    <string name="cd_delete_item">Delete OTA card</string>
+</resources>
