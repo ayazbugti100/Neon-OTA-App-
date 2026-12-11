@@ -19,6 +19,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 24 && u.matches('^[a-z0-9_]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -61,70 +65,265 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    match /users/{userId}/ota_configs/{configId} {
-      allow get: if isOwner(userId) && isValidId(configId);
-      allow list: if isOwner(userId);
-
-      allow create: if isOwner(userId) &&
-                       isValidId(configId) &&
-                       incoming().keys().hasAll([
-                         'userId', 'otaEnabled', 'syncChannel', 'fromGoogle', 'provider',
-                         'version', 'signature', 'source',
-                         'appTitle', 'notice', 'themeColor',
-                         'newFeatureEnabled', 'newFeatureTitle', 'newFeatureDesc',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       incoming().keys().hasOnly([
-                         'userId', 'otaEnabled', 'syncChannel', 'fromGoogle', 'provider',
-                         'version', 'signature', 'source',
-                         'appTitle', 'notice', 'themeColor',
-                         'newFeatureEnabled', 'newFeatureTitle', 'newFeatureDesc',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       isValidOtaConfig(incoming(), userId);
-
-      allow update: if isOwner(userId) &&
-                       isValidId(configId) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
-                       isValidOtaConfig(incoming(), userId) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'otaEnabled', 'syncChannel', 'fromGoogle', 'provider',
-                         'version', 'signature', 'source',
-                         'appTitle', 'notice', 'themeColor',
-                         'newFeatureEnabled', 'newFeatureTitle', 'newFeatureDesc',
-                         'updatedAt'
-                       ]);
-
-      allow delete: if isOwner(userId) && isValidId(configId);
+    function isValidChatProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidUsername(data.username) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    match /users/{userId}/ota_items/{itemId} {
-      allow get: if isOwner(userId) && isValidId(itemId);
+    function isValidUsernameEntry(data, usernameKey) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.username is string && data.username == usernameKey && isValidUsername(data.username) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatThread(data) {
+      return data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && isValidId(data.participantIds[0]) &&
+             data.participantIds[1] is string && isValidId(data.participantIds[1]) &&
+             data.participantLabelA is string && data.participantLabelA.size() >= 1 && data.participantLabelA.size() <= 60 &&
+             data.participantLabelB is string && data.participantLabelB.size() >= 1 && data.participantLabelB.size() <= 60 &&
+             data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+             data.lastMessageType in ['TEXT', 'PHOTO', 'VOICE'] &&
+             data.lastSenderId is string && isValidId(data.lastSenderId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, chatId) {
+      return data.chatId is string && data.chatId == chatId &&
+             data.senderId is string && isValidId(data.senderId) &&
+             data.senderUsername is string && data.senderUsername.size() >= 1 && data.senderUsername.size() <= 60 &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && data.participantIds[1] is string &&
+             data.type in ['TEXT', 'PHOTO', 'VOICE'] &&
+             data.text is string && data.text.size() <= 1000 &&
+             data.mediaBase64 is string && data.mediaBase64.size() <= 450000 &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCallSession(data) {
+      return data.chatId is string && isValidId(data.chatId) &&
+             data.callerId is string && isValidId(data.callerId) &&
+             data.callerUsername is string && data.callerUsername.size() >= 1 && data.callerUsername.size() <= 60 &&
+             data.calleeId is string && isValidId(data.calleeId) &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && data.participantIds[1] is string &&
+             data.callerId in data.participantIds && data.calleeId in data.participantIds &&
+             data.callType in ['VOICE', 'VIDEO'] &&
+             data.status in ['RINGING', 'CONNECTED', 'ENDED', 'DECLINED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User Public Chat Profile (no PII) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
       allow list: if isOwner(userId);
 
       allow create: if isOwner(userId) &&
-                       isValidId(itemId) &&
-                       incoming().keys().hasAll([
-                         'userId', 'title', 'desc', 'tag',
-                         'enabled', 'sortOrder', 'createdAt', 'updatedAt'
-                       ]) &&
-                       incoming().keys().hasOnly([
-                         'userId', 'title', 'desc', 'tag',
-                         'enabled', 'sortOrder', 'createdAt', 'updatedAt'
-                       ]) &&
-                       isValidOtaItem(incoming(), userId);
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'username', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'createdAt', 'updatedAt']) &&
+                       isValidChatProfile(incoming(), userId);
 
       allow update: if isOwner(userId) &&
-                       isValidId(itemId) &&
+                       isValidId(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       isValidOtaItem(incoming(), userId) &&
+                       isValidChatProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /ota_configs/{configId} {
+        allow get: if isOwner(userId) && isValidId(configId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(configId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'otaEnabled', 'syncChannel', 'fromGoogle', 'provider',
+                           'version', 'signature', 'source',
+                           'appTitle', 'notice', 'themeColor',
+                           'newFeatureEnabled', 'newFeatureTitle', 'newFeatureDesc',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'otaEnabled', 'syncChannel', 'fromGoogle', 'provider',
+                           'version', 'signature', 'source',
+                           'appTitle', 'notice', 'themeColor',
+                           'newFeatureEnabled', 'newFeatureTitle', 'newFeatureDesc',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOtaConfig(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(configId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidOtaConfig(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'otaEnabled', 'syncChannel', 'fromGoogle', 'provider',
+                           'version', 'signature', 'source',
+                           'appTitle', 'notice', 'themeColor',
+                           'newFeatureEnabled', 'newFeatureTitle', 'newFeatureDesc',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(configId);
+      }
+
+      match /ota_items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'desc', 'tag',
+                           'enabled', 'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'desc', 'tag',
+                           'enabled', 'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOtaItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidOtaItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'desc', 'tag', 'enabled', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+    }
+
+    // --- Username Directory ---
+    match /usernames/{usernameKey} {
+      allow get: if isSignedIn() && isValidUsername(usernameKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidUsername(usernameKey) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'createdAt', 'updatedAt']) &&
+                       isValidUsernameEntry(incoming(), usernameKey);
+
+      allow update: if isSignedIn() &&
+                       isValidUsername(usernameKey) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUsernameEntry(incoming(), usernameKey) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidUsername(usernameKey) && existing().userId == request.auth.uid;
+    }
+
+    // --- Live Multi-Device Chats ---
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in incoming().participantIds &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'participantIds', 'participantLabelA', 'participantLabelB',
+                         'lastMessage', 'lastMessageType', 'lastSenderId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'participantIds', 'participantLabelA', 'participantLabelB',
+                         'lastMessage', 'lastMessageType', 'lastSenderId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidChatThread(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in existing().participantIds &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderId in existing().participantIds &&
+                       isValidChatThread(incoming()) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'title', 'desc', 'tag', 'enabled', 'sortOrder', 'updatedAt'
+                         'lastMessage', 'lastMessageType', 'lastSenderId',
+                         'participantLabelA', 'participantLabelB', 'updatedAt'
                        ]);
 
-      allow delete: if isOwner(userId) && isValidId(itemId);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) && request.auth.uid in existing().participantIds;
+        allow list: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().participantIds;
+
+        allow create: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().participantIds &&
+                         incoming().keys().hasAll([
+                           'chatId', 'senderId', 'senderUsername', 'participantIds',
+                           'type', 'text', 'mediaBase64', 'durationSec', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'chatId', 'senderId', 'senderUsername', 'participantIds',
+                           'type', 'text', 'mediaBase64', 'durationSec', 'createdAt'
+                         ]) &&
+                         isValidChatMessage(incoming(), chatId) &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds &&
+                         incoming().participantIds == get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Voice & Video Call Signaling ---
+    match /calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(callId) &&
+                       incoming().callerId == request.auth.uid &&
+                       incoming().status == 'RINGING' &&
+                       incoming().keys().hasAll([
+                         'chatId', 'callerId', 'callerUsername', 'calleeId',
+                         'participantIds', 'callType', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'chatId', 'callerId', 'callerUsername', 'calleeId',
+                         'participantIds', 'callType', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCallSession(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(callId) &&
+                       request.auth.uid in existing().participantIds &&
+                       existing().status in ['RINGING', 'CONNECTED'] &&
+                       incoming().chatId == existing().chatId &&
+                       incoming().callerId == existing().callerId &&
+                       incoming().callerUsername == existing().callerUsername &&
+                       incoming().calleeId == existing().calleeId &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().callType == existing().callType &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCallSession(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
     }
   }
 }

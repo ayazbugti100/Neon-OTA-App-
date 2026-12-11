@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.firebase.OtaRepository
+import com.example.data.model.CURRENT_OTA_RELEASE_VERSION
 import com.example.data.model.EXPECTED_STUDIO_SIGNATURE
 import com.example.data.model.OtaConfig
 import com.example.data.model.OtaItem
@@ -118,12 +119,22 @@ class OtaViewModel(
     }
 
     fun restoreVerifiedSignature(current: OtaConfig) {
+        val targetVersion = maxOf(current.version, CURRENT_OTA_RELEASE_VERSION)
+        val preset = OtaConfig.googleOtaV3Preset(currentUserId)
         saveConfig(
             current.copy(
+                otaEnabled = true,
                 fromGoogle = true,
                 provider = "Google",
+                version = targetVersion,
                 signature = EXPECTED_STUDIO_SIGNATURE,
                 source = "Google AI Studio",
+                appTitle = if (current.version < CURRENT_OTA_RELEASE_VERSION) preset.appTitle else current.appTitle,
+                notice = if (current.version < CURRENT_OTA_RELEASE_VERSION) preset.notice else current.notice,
+                themeColor = if (current.version < CURRENT_OTA_RELEASE_VERSION) preset.themeColor else current.themeColor,
+                newFeatureEnabled = true,
+                newFeatureTitle = if (current.version < CURRENT_OTA_RELEASE_VERSION) preset.newFeatureTitle else current.newFeatureTitle,
+                newFeatureDesc = if (current.version < CURRENT_OTA_RELEASE_VERSION) preset.newFeatureDesc else current.newFeatureDesc,
             )
         )
     }

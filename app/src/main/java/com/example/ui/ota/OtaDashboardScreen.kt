@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -42,7 +45,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -56,19 +58,24 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.auth.signOut
+import com.example.data.firebase.ChatRepository
 import com.example.data.firebase.OtaRepository
 import com.example.data.model.OtaLanguage
 import com.example.data.model.UiState
-import com.example.ui.theme.NeonCyan
+import com.example.ui.chat.ChatViewModel
+import com.example.ui.chat.NeonChatTab
+import com.example.ui.theme.BgWhite
+import com.example.ui.theme.CardBorder
+import com.example.ui.theme.HeaderBlue
 import com.example.ui.theme.NeonOtaTheme
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.SurfaceDark
-import com.example.ui.theme.SurfaceElevated
+import com.example.ui.theme.SurfaceBlueTint
 import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.parseHexColorOrDefault
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 enum class OtaTab(
     val tag: String,
@@ -77,7 +84,8 @@ enum class OtaTab(
     val hindiLabel: String,
     val englishLabel: String,
 ) {
-    HOME("tab_home", Icons.Filled.Home, Icons.Outlined.Home, "होम", "Home"),
+    CHAT("tab_chat", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline, "चैट", "Chat"),
+    HOME("tab_home", Icons.Filled.Home, Icons.Outlined.Home, "OTA लाइव", "OTA Live"),
     OTA_DATA("tab_ota_data", Icons.Filled.Sync, Icons.Outlined.Sync, "OTA डेटा", "OTA Data"),
     SETTINGS("tab_settings", Icons.Filled.Settings, Icons.Outlined.Settings, "सेटिंग", "Settings"),
 }
@@ -85,13 +93,14 @@ enum class OtaTab(
 @Composable
 fun OtaDashboardScreen(
     currentUserId: String,
+    displayName: String = "",
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    val viewModel: OtaViewModel = viewModel(
-        key = currentUserId,
+    val otaViewModel: OtaViewModel = viewModel(
+        key = "ota_$currentUserId",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
@@ -104,89 +113,114 @@ fun OtaDashboardScreen(
         }
     )
 
-    val configState by viewModel.configState.collectAsStateWithLifecycle()
-    val itemsState by viewModel.itemsState.collectAsStateWithLifecycle()
-    val language by viewModel.language.collectAsStateWithLifecycle()
-    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
-    val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+    val chatViewModel: ChatViewModel = viewModel(
+        key = "chat_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                ChatViewModel(ChatRepository(db), currentUserId, displayName)
+            }
+        }
+    )
+
+    val configState by otaViewModel.configState.collectAsStateWithLifecycle()
+    val itemsState by otaViewModel.itemsState.collectAsStateWithLifecycle()
+    val language by otaViewModel.language.collectAsStateWithLifecycle()
+    val isSaving by otaViewModel.isSaving.collectAsStateWithLifecycle()
+    val feedbackMessage by otaViewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+    val profileState by chatViewModel.profileState.collectAsStateWithLifecycle()
+    val chatsState by chatViewModel.chatsState.collectAsStateWithLifecycle()
+    val selectedChat by chatViewModel.selectedChat.collectAsStateWithLifecycle()
+    val messagesState by chatViewModel.messagesState.collectAsStateWithLifecycle()
+    val callsState by chatViewModel.callsState.collectAsStateWithLifecycle()
+    val isChatBusy by chatViewModel.isBusy.collectAsStateWithLifecycle()
+    val chatFeedback by chatViewModel.chatFeedback.collectAsStateWithLifecycle()
 
     val activeConfig = (configState as? UiState.Success)?.data
-    val activeNeonAccent = if (activeConfig != null && activeConfig.isSignatureValid) {
-        parseHexColorOrDefault(activeConfig.themeColor, NeonCyan)
+    val activeBlueAccent = if (activeConfig != null && activeConfig.isSignatureValid) {
+        parseHexColorOrDefault(activeConfig.themeColor, HeaderBlue)
     } else {
-        NeonCyan
+        HeaderBlue
     }
 
-    var currentTab by rememberSaveable { mutableStateOf(OtaTab.HOME) }
+    var currentTab by rememberSaveable { mutableStateOf(OtaTab.CHAT) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(feedbackMessage) {
         val msg = feedbackMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
-        viewModel.clearFeedback()
+        otaViewModel.clearFeedback()
     }
 
-    // BackHandler returns to Home tab from secondary tabs
-    BackHandler(enabled = currentTab != OtaTab.HOME) {
-        currentTab = OtaTab.HOME
+    LaunchedEffect(chatFeedback) {
+        val msg = chatFeedback ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        chatViewModel.clearFeedback()
     }
 
-    NeonOtaTheme(neonAccent = activeNeonAccent) {
-        val neonColor = MaterialTheme.colorScheme.primary
+    // BackHandler returns to Chat tab from secondary tabs
+    BackHandler(enabled = currentTab != OtaTab.CHAT) {
+        currentTab = OtaTab.CHAT
+    }
+
+    NeonOtaTheme(neonAccent = activeBlueAccent) {
+        val blueColor = MaterialTheme.colorScheme.primary
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ObsidianBg)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(neonColor.copy(alpha = 0.14f), Color.Transparent),
-                        radius = 1100f,
-                    )
-                )
+                .background(BgWhite)
         ) {
             val useRail = maxWidth >= 600.dp
 
             Scaffold(
-                containerColor = Color.Transparent,
+                containerColor = BgWhite,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 snackbarHost = {
                     SnackbarHost(hostState = snackbarHostState) { data ->
                         Snackbar(
                             snackbarData = data,
-                            containerColor = SurfaceElevated,
+                            containerColor = TextPrimary,
                             contentColor = Color.White,
-                            actionColor = neonColor,
+                            actionColor = SurfaceBlueTint,
                         )
                     }
                 },
                 bottomBar = {
                     if (!useRail) {
-                        NavigationBar(
-                            containerColor = SurfaceDark.copy(alpha = 0.96f),
-                            windowInsets = WindowInsets.navigationBars,
-                        ) {
-                            OtaTab.entries.forEach { tab ->
-                                val selected = currentTab == tab
-                                val label = if (language == OtaLanguage.HINDI) tab.hindiLabel else tab.englishLabel
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { currentTab = tab },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = label,
-                                        )
-                                    },
-                                    label = { Text(label) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = neonColor,
-                                        selectedTextColor = neonColor,
-                                        indicatorColor = neonColor.copy(alpha = 0.16f),
-                                        unselectedIconColor = TextMuted,
-                                        unselectedTextColor = TextMuted,
-                                    ),
-                                    modifier = Modifier.testTag(tab.tag),
-                                )
+                        androidx.compose.foundation.layout.Column {
+                            HorizontalDivider(color = CardBorder, thickness = 1.dp)
+                            NavigationBar(
+                                containerColor = BgWhite,
+                                windowInsets = WindowInsets.navigationBars,
+                            ) {
+                                OtaTab.entries.forEach { tab ->
+                                    val selected = currentTab == tab
+                                    val label = if (language == OtaLanguage.HINDI) tab.hindiLabel else tab.englishLabel
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { currentTab = tab },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = label,
+                                            )
+                                        },
+                                        label = { Text(label) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = blueColor,
+                                            selectedTextColor = blueColor,
+                                            indicatorColor = SurfaceBlueTint,
+                                            unselectedIconColor = TextMuted,
+                                            unselectedTextColor = TextMuted,
+                                        ),
+                                        modifier = Modifier.testTag(tab.tag),
+                                    )
+                                }
                             }
                         }
                     }
@@ -199,7 +233,7 @@ fun OtaDashboardScreen(
                 ) {
                     if (useRail) {
                         NavigationRail(
-                            containerColor = SurfaceDark.copy(alpha = 0.96f),
+                            containerColor = BgWhite,
                             modifier = Modifier.fillMaxHeight(),
                         ) {
                             OtaTab.entries.forEach { tab ->
@@ -216,9 +250,9 @@ fun OtaDashboardScreen(
                                     },
                                     label = { Text(label) },
                                     colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = neonColor,
-                                        selectedTextColor = neonColor,
-                                        indicatorColor = neonColor.copy(alpha = 0.16f),
+                                        selectedIconColor = blueColor,
+                                        selectedTextColor = blueColor,
+                                        indicatorColor = SurfaceBlueTint,
                                         unselectedIconColor = TextMuted,
                                         unselectedTextColor = TextMuted,
                                     ),
@@ -240,14 +274,62 @@ fun OtaDashboardScreen(
                                 .widthIn(max = 760.dp)
                         ) {
                             when (currentTab) {
+                                OtaTab.CHAT -> NeonChatTab(
+                                    currentUserId = currentUserId,
+                                    profileState = profileState,
+                                    chatsState = chatsState,
+                                    selectedChat = selectedChat,
+                                    messagesState = messagesState,
+                                    callsState = callsState,
+                                    language = language,
+                                    isBusy = isChatBusy,
+                                    otaTitle = activeConfig?.appTitle ?: "Neon Chat",
+                                    otaVersion = activeConfig?.version ?: 4L,
+                                    isOtaVerified = activeConfig?.isSignatureValid ?: true,
+                                    onSaveUsername = { handle, onDone ->
+                                        chatViewModel.saveUsername(handle, onDone)
+                                    },
+                                    onStartChatByQuery = { query ->
+                                        chatViewModel.startChatByQuery(query)
+                                    },
+                                    onSelectChat = { chat ->
+                                        chatViewModel.selectChat(chat)
+                                    },
+                                    onSendText = { text ->
+                                        chatViewModel.sendText(text)
+                                    },
+                                    onSendPhoto = { base64, caption ->
+                                        chatViewModel.sendPhoto(base64, caption)
+                                    },
+                                    onSendVoice = { base64, durSec ->
+                                        chatViewModel.sendVoice(base64, durSec)
+                                    },
+                                    onStartCall = { type ->
+                                        chatViewModel.startCall(type)
+                                    },
+                                    onAcceptCall = { callId ->
+                                        chatViewModel.acceptCall(callId)
+                                    },
+                                    onDeclineCall = { callId ->
+                                        chatViewModel.declineCall(callId)
+                                    },
+                                    onEndCall = { callId ->
+                                        chatViewModel.endCall(callId)
+                                    },
+                                    onShowMessage = { msg ->
+                                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                                    },
+                                )
+
                                 OtaTab.HOME -> OtaHomeTab(
                                     configState = configState,
                                     itemsState = itemsState,
                                     language = language,
-                                    onRetrySeed = { viewModel.seedIfNeeded() },
+                                    onRetrySeed = { otaViewModel.seedIfNeeded() },
+                                    onUnlockAndSyncV4 = { otaViewModel.syncOtaBackendNow() },
                                     onNavigateToConsole = { currentTab = OtaTab.OTA_DATA },
-                                    onToggleItem = { viewModel.toggleItem(it) },
-                                    onDeleteItem = { viewModel.deleteItem(it) },
+                                    onToggleItem = { otaViewModel.toggleItem(it) },
+                                    onDeleteItem = { otaViewModel.deleteItem(it) },
                                 )
 
                                 OtaTab.OTA_DATA -> OtaConsoleTab(
@@ -255,20 +337,25 @@ fun OtaDashboardScreen(
                                     itemsState = itemsState,
                                     language = language,
                                     isSaving = isSaving,
-                                    onSaveConfig = { viewModel.saveConfig(it) },
-                                    onSyncOtaBackendNow = { viewModel.syncOtaBackendNow() },
-                                    onTestUntrustedSig = { viewModel.testUntrustedSignature(it) },
-                                    onRestoreVerifiedSig = { viewModel.restoreVerifiedSignature(it) },
+                                    onSaveConfig = { otaViewModel.saveConfig(it) },
+                                    onSyncOtaBackendNow = { otaViewModel.syncOtaBackendNow() },
+                                    onTestUntrustedSig = { otaViewModel.testUntrustedSignature(it) },
+                                    onRestoreVerifiedSig = { otaViewModel.restoreVerifiedSignature(it) },
                                     onAddItem = { title, desc, tag, order ->
-                                        viewModel.addItem(title, desc, tag, order)
+                                        otaViewModel.addItem(title, desc, tag, order)
                                     },
                                 )
 
                                 OtaTab.SETTINGS -> OtaSettingsTab(
                                     user = Firebase.auth.currentUser,
+                                    profileState = profileState,
                                     configState = configState,
                                     language = language,
-                                    onLanguageChange = { viewModel.setLanguage(it) },
+                                    isSavingUsername = isChatBusy,
+                                    onSaveUsername = { handle, onDone ->
+                                        chatViewModel.saveUsername(handle, onDone)
+                                    },
+                                    onLanguageChange = { otaViewModel.setLanguage(it) },
                                     onSignOutClick = {
                                         signOut(
                                             credentialManager = credentialManager,

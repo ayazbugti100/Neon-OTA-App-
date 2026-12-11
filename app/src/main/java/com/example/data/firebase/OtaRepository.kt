@@ -2,6 +2,7 @@ package com.example.data.firebase
 
 import android.content.Context
 import com.example.R
+import com.example.data.model.CURRENT_OTA_RELEASE_VERSION
 import com.example.data.model.DEFAULT_OTA_CONFIG_ID
 import com.example.data.model.OtaConfig
 import com.example.data.model.OtaItem
@@ -105,22 +106,37 @@ class OtaRepository(
             val userDoc = db.collection("users").document(uid)
             val configRef = userDoc.collection("ota_configs").document(DEFAULT_OTA_CONFIG_ID)
             val existingConfig = configRef.get().await()
-            if (!existingConfig.exists()) {
-                val defaultConfig = OtaConfig.googleOtaV3Preset(uid)
-                configRef.set(defaultConfig.toCreateMap(uid)).await()
+            val v4Preset = OtaConfig.googleOtaV3Preset(uid)
+            val currentParsed = if (existingConfig.exists()) {
+                existingConfig.toObject(OtaConfig::class.java)
+            } else {
+                null
+            }
+            val needsInitialSeed = !existingConfig.exists()
+            val needsUpgrade = existingConfig.exists() &&
+                (currentParsed == null || currentParsed.version < CURRENT_OTA_RELEASE_VERSION)
+            val needsSignatureRepair = existingConfig.exists() &&
+                (currentParsed == null || !currentParsed.isSignatureValid)
 
+            if (needsInitialSeed) {
+                configRef.set(v4Preset.toCreateMap(uid)).await()
+            } else if (needsUpgrade || needsSignatureRepair) {
+                configRef.update(v4Preset.toUpdateMap()).await()
+            }
+
+            if (needsInitialSeed || needsUpgrade) {
                 val itemsCol = userDoc.collection("ota_items")
-                val existingItems = itemsCol.limit(1).get().await()
-                if (existingItems.isEmpty) {
+                val existingItemsCheck = if (needsInitialSeed) itemsCol.limit(1).get().await().isEmpty else true
+                if (existingItemsCheck) {
                     val starterItems = listOf(
                         Triple(
-                            "Google Smart Video & Concept Engine",
-                            "यह अपडेट बिना नया APK डाउनलोड किए OTA के ज़रिए लाइव सिंक हुआ है।",
-                            "GOOGLE V3"
+                            "Neon Chat v4: Live Device Sync",
+                            "यह अपडेट बिना नया APK डाउनलोड किए OTA v4 के ज़रिए लाइव सिंक हुआ है — 'Hi', फ़ोटो, वॉइस और कॉल सक्रिय हैं।",
+                            "GOOGLE V4"
                         ),
                         Triple(
-                            "Live OTA Sync Channel Active",
-                            "syncChannel: firebase-realtime-ota से रियल-टाइम डेटा और फ़ीचर फ़्लैग सिंक हो रहे हैं।",
+                            "White Theme & Blue Header UI",
+                            "क्लीन व्हाइट थीम, ब्लू हेडर और '@username' चैट सपोर्ट अब लाइव OTA चैनल से सिंक हो रहे हैं।",
                             "REALTIME"
                         ),
                         Triple(
@@ -129,24 +145,35 @@ class OtaRepository(
                             "VERIFIED"
                         ),
                     )
-                    val batch = db.batch()
                     starterItems.forEachIndexed { index, (title, desc, tag) ->
                         val itemRef = itemsCol.document("starter_${index + 1}")
-                        batch.set(
-                            itemRef,
-                            mapOf(
-                                "userId" to uid,
-                                "title" to title,
-                                "desc" to desc,
-                                "tag" to tag,
-                                "enabled" to true,
-                                "sortOrder" to (index + 1).toLong(),
-                                "createdAt" to FieldValue.serverTimestamp(),
-                                "updatedAt" to FieldValue.serverTimestamp(),
-                            )
-                        )
+                        val existingItem = itemRef.get().await()
+                        if (existingItem.exists()) {
+                            itemRef.update(
+                                mapOf(
+                                    "title" to title,
+                                    "desc" to desc,
+                                    "tag" to tag,
+                                    "enabled" to true,
+                                    "sortOrder" to (index + 1).toLong(),
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                )
+                            ).await()
+                        } else if (needsInitialSeed) {
+                            itemRef.set(
+                                mapOf(
+                                    "userId" to uid,
+                                    "title" to title,
+                                    "desc" to desc,
+                                    "tag" to tag,
+                                    "enabled" to true,
+                                    "sortOrder" to (index + 1).toLong(),
+                                    "createdAt" to FieldValue.serverTimestamp(),
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                )
+                            ).await()
+                        }
                     }
-                    batch.commit().await()
                 }
             }
             Result.success(Unit)

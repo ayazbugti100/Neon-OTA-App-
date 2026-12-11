@@ -2,14 +2,14 @@ package com.example.ui.theme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 val AppShapes = Shapes(
     small = RoundedCornerShape(10.dp),
@@ -19,39 +19,39 @@ val AppShapes = Shapes(
 
 @Composable
 fun NeonOtaTheme(
-    neonAccent: Color = NeonCyan,
+    neonAccent: Color = HeaderBlue,
     content: @Composable () -> Unit,
 ) {
     val animatedPrimary by animateColorAsState(
         targetValue = neonAccent,
-        animationSpec = tween(durationMillis = 450),
-        label = "neonAccentColor"
+        animationSpec = tween(durationMillis = 400),
+        label = "headerAccentColor",
     )
 
-    val colorScheme = darkColorScheme(
+    val colorScheme = lightColorScheme(
         primary = animatedPrimary,
-        onPrimary = ObsidianBg,
-        primaryContainer = animatedPrimary.copy(alpha = 0.16f),
+        onPrimary = Color.White,
+        primaryContainer = animatedPrimary.copy(alpha = 0.12f),
         onPrimaryContainer = animatedPrimary,
-        secondary = NeonMagenta,
-        onSecondary = TextPrimary,
-        secondaryContainer = NeonMagenta.copy(alpha = 0.18f),
-        onSecondaryContainer = TextPrimary,
+        secondary = NeonSky,
+        onSecondary = Color.White,
+        secondaryContainer = SurfaceBlueTint,
+        onSecondaryContainer = HeaderBlueDeep,
         tertiary = NeonMint,
-        onTertiary = ObsidianBg,
-        tertiaryContainer = NeonMint.copy(alpha = 0.14f),
+        onTertiary = Color.White,
+        tertiaryContainer = NeonMint.copy(alpha = 0.12f),
         onTertiaryContainer = NeonMint,
-        background = ObsidianBg,
+        background = BgWhite,
         onBackground = TextPrimary,
-        surface = SurfaceDark,
+        surface = BgWhite,
         onSurface = TextPrimary,
-        surfaceVariant = SurfaceElevated,
+        surfaceVariant = SurfaceSoft,
         onSurfaceVariant = TextSecondary,
-        outline = GlassBorder,
+        outline = CardBorder,
         outlineVariant = animatedPrimary.copy(alpha = 0.35f),
         error = ErrorCrimson,
-        onError = TextPrimary,
-        errorContainer = ErrorCrimson.copy(alpha = 0.16f),
+        onError = Color.White,
+        errorContainer = ErrorCrimson.copy(alpha = 0.12f),
         onErrorContainer = ErrorCrimson,
     )
 

@@ -1,6 +1,6 @@
 {
-  "name": "Neon OTA",
-  "description": "Real-time Over-the-Air (OTA) Android configuration, feature flag, theme, and dynamic content dashboard powered by Firebase Firestore with signature verification.",
+  "name": "Neon Chat",
+  "description": "Neon Chat with real-time device sync for messages, photos, voice notes, voice/video call signaling, username lookup, and Google OTA v4 signature-verified updates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

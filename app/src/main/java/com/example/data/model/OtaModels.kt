@@ -9,6 +9,7 @@ import com.google.firebase.firestore.ServerTimestamp
 
 const val EXPECTED_STUDIO_SIGNATURE = "GOOGLE-OTA-FEATURE-UPDATE-SIG-01"
 const val BASE_APP_VERSION = 1L
+const val CURRENT_OTA_RELEASE_VERSION = 4L
 const val DEFAULT_OTA_CONFIG_ID = "ota_config"
 
 enum class OtaLanguage {
@@ -31,15 +32,15 @@ data class OtaConfig(
     val syncChannel: String = "firebase-realtime-ota",
     val fromGoogle: Boolean = true,
     val provider: String = "Google",
-    val version: Long = 3L,
+    val version: Long = 4L,
     val signature: String = EXPECTED_STUDIO_SIGNATURE,
     val source: String = "Google AI Studio",
-    val appTitle: String = "Neon OTA App",
-    val notice: String = "Google की तरफ से नया फीचर अपडेट आया है! Firebase OTA से सिंक हो रहा है।",
-    val themeColor: String = "#00F3FF",
+    val appTitle: String = "Neon Chat",
+    val notice: String = "Google OTA v4 सिंक हो गया! Neon Chat, White Theme और Live Device Sync अब सक्रिय हैं।",
+    val themeColor: String = "#1565C0",
     val newFeatureEnabled: Boolean = true,
-    val newFeatureTitle: String = "Google Smart Video & Concept Engine",
-    val newFeatureDesc: String = "यह अपडेट बिना नया APK डाउनलोड किए OTA के ज़रिए लाइव सिंक हुआ है।",
+    val newFeatureTitle: String = "Neon Chat: Live Sync, Photos, Voice & Call",
+    val newFeatureDesc: String = "रियल-टाइम चैट ('Hi'), फ़ोटो शेयरिंग, वॉइस मैसेज और कॉल सिग्नलिंग OTA v4 के ज़रिए सक्रिय हो गया है।",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
@@ -92,15 +93,15 @@ data class OtaConfig(
             syncChannel = "firebase-realtime-ota",
             fromGoogle = true,
             provider = "Google",
-            version = 3L,
+            version = 4L,
             signature = EXPECTED_STUDIO_SIGNATURE,
             source = "Google AI Studio",
-            appTitle = "Neon OTA App",
-            notice = "Google की तरफ से नया फीचर अपडेट आया है! Firebase OTA से सिंक हो रहा है।",
-            themeColor = "#00F3FF",
+            appTitle = "Neon Chat",
+            notice = "Google OTA v4 सिंक हो गया! Neon Chat, White Theme और Live Device Sync अब सक्रिय हैं।",
+            themeColor = "#1565C0",
             newFeatureEnabled = true,
-            newFeatureTitle = "Google Smart Video & Concept Engine",
-            newFeatureDesc = "यह अपडेट बिना नया APK डाउनलोड किए OTA के ज़रिए लाइव सिंक हुआ है।",
+            newFeatureTitle = "Neon Chat: Live Sync, Photos, Voice & Call",
+            newFeatureDesc = "रियल-टाइम चैट ('Hi'), फ़ोटो शेयरिंग, वॉइस मैसेज और कॉल सिग्नलिंग OTA v4 के ज़रिए सक्रिय हो गया है।",
         )
     }
 }

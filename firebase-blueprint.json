@@ -2,93 +2,30 @@
   "entities": {
     "OtaConfig": {
       "title": "OtaConfig",
-      "description": "Live Over-the-Air configuration, Google OTA v3 verification metadata, neon theme accent, and remote featureUpdate payload for a user.",
+      "description": "Live Over-the-Air configuration, Google OTA v4 verification metadata, white/blue theme accent, and remote featureUpdate payload.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated owner UID matching request.auth.uid."
-        },
-        "otaEnabled": {
-          "type": "boolean",
-          "description": "Whether remote OTA sync is enabled."
-        },
-        "syncChannel": {
-          "type": "string",
-          "description": "Sync channel identifier (e.g., firebase-realtime-ota)."
-        },
-        "fromGoogle": {
-          "type": "boolean",
-          "description": "Whether the OTA payload originates from Google."
-        },
-        "provider": {
-          "type": "string",
-          "description": "Provider name (e.g., Google)."
-        },
-        "version": {
-          "type": "integer",
-          "description": "Monotonic OTA config version number."
-        },
-        "signature": {
-          "type": "string",
-          "description": "Verification signature token (GOOGLE-OTA-FEATURE-UPDATE-SIG-01)."
-        },
-        "source": {
-          "type": "string",
-          "description": "Origin studio label for the OTA payload (Google AI Studio)."
-        },
-        "appTitle": {
-          "type": "string",
-          "description": "Remote-controlled header title displayed in the app bar."
-        },
-        "notice": {
-          "type": "string",
-          "description": "Live OTA statusMessage / notice banner message."
-        },
-        "themeColor": {
-          "type": "string",
-          "description": "Hex color string (#RRGGBB) controlling the live neon accent color."
-        },
-        "newFeatureEnabled": {
-          "type": "boolean",
-          "description": "Remote toggle enabling or disabling the featured OTA capability card (hasNewFeature)."
-        },
-        "newFeatureTitle": {
-          "type": "string",
-          "description": "Title of the remote feature module (featureName)."
-        },
-        "newFeatureDesc": {
-          "type": "string",
-          "description": "Description of the remote feature module."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp set via FieldValue.serverTimestamp() on write."
-        }
+        "userId": { "type": "string" },
+        "otaEnabled": { "type": "boolean" },
+        "syncChannel": { "type": "string" },
+        "fromGoogle": { "type": "boolean" },
+        "provider": { "type": "string" },
+        "version": { "type": "integer" },
+        "signature": { "type": "string" },
+        "source": { "type": "string" },
+        "appTitle": { "type": "string" },
+        "notice": { "type": "string" },
+        "themeColor": { "type": "string" },
+        "newFeatureEnabled": { "type": "boolean" },
+        "newFeatureTitle": { "type": "string" },
+        "newFeatureDesc": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "otaEnabled",
-        "syncChannel",
-        "fromGoogle",
-        "provider",
-        "version",
-        "signature",
-        "source",
-        "appTitle",
-        "notice",
-        "themeColor",
-        "newFeatureEnabled",
-        "newFeatureTitle",
-        "newFeatureDesc",
-        "createdAt",
-        "updatedAt"
+        "userId", "otaEnabled", "syncChannel", "fromGoogle", "provider",
+        "version", "signature", "source", "appTitle", "notice", "themeColor",
+        "newFeatureEnabled", "newFeatureTitle", "newFeatureDesc", "createdAt", "updatedAt"
       ]
     },
     "OtaItem": {
@@ -96,61 +33,125 @@
       "description": "Dynamic OTA content card synced in real time from Firestore.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated owner UID matching request.auth.uid."
-        },
-        "title": {
-          "type": "string",
-          "description": "Card headline text."
-        },
-        "desc": {
-          "type": "string",
-          "description": "Card body description."
-        },
-        "tag": {
-          "type": "string",
-          "description": "Short category or status tag displayed on the card."
-        },
-        "enabled": {
-          "type": "boolean",
-          "description": "Whether the card is active in the live Home feed."
-        },
-        "sortOrder": {
-          "type": "integer",
-          "description": "Display ordering index."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp set via FieldValue.serverTimestamp() on write."
-        }
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "desc": { "type": "string" },
+        "tag": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "desc", "tag", "enabled", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ChatUserProfile": {
+      "title": "ChatUserProfile",
+      "description": "Public Neon Chat identity (no PII) allowing users to chat by UID or username.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "createdAt", "updatedAt"]
+    },
+    "UsernameDirectoryEntry": {
+      "title": "UsernameDirectoryEntry",
+      "description": "Unique lowercase username lookup pointing to owner userId.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Two-participant real-time chat thread.",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "participantLabelA": { "type": "string" },
+        "participantLabelB": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastMessageType": { "type": "string", "enum": ["TEXT", "PHOTO", "VOICE"] },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "title",
-        "desc",
-        "tag",
-        "enabled",
-        "sortOrder",
-        "createdAt",
-        "updatedAt"
+        "participantIds", "participantLabelA", "participantLabelB",
+        "lastMessage", "lastMessageType", "lastSenderId", "createdAt", "updatedAt"
       ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Live synced text, compressed photo, or voice message inside a chat.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "type": { "type": "string", "enum": ["TEXT", "PHOTO", "VOICE"] },
+        "text": { "type": "string" },
+        "mediaBase64": { "type": "string" },
+        "durationSec": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "senderId", "senderUsername", "participantIds", "type", "text", "mediaBase64", "durationSec", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "Real-time voice and video call signaling record.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "callerId": { "type": "string" },
+        "callerUsername": { "type": "string" },
+        "calleeId": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "callType": { "type": "string", "enum": ["VOICE", "VIDEO"] },
+        "status": { "type": "string", "enum": ["RINGING", "CONNECTED", "ENDED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "callerId", "callerUsername", "calleeId", "participantIds", "callType", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}/ota_configs/{configId}": {
       "schema": { "$ref": "#/entities/OtaConfig" },
-      "description": "User-scoped live Google OTA v3 configuration document."
+      "description": "User-scoped live Google OTA configuration document."
     },
     "/users/{userId}/ota_items/{itemId}": {
       "schema": { "$ref": "#/entities/OtaItem" },
-      "description": "User-scoped collection of dynamic OTA content cards."
+      "description": "User-scoped dynamic OTA content cards."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/ChatUserProfile" },
+      "description": "Public chat user profile without PII."
+    },
+    "/usernames/{usernameKey}": {
+      "schema": { "$ref": "#/entities/UsernameDirectoryEntry" },
+      "description": "Unique username lookup entry."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Two-participant real-time chat thread."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time chat messages (text, photo, voice)."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Real-time voice and video call signaling."
     }
   }
 }
